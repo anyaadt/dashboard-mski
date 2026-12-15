@@ -255,7 +255,7 @@ const WS=["Sudah","Proses","Belum"],WCOL={Sudah:"#2E9E5B",Proses:"#F5A623",Belum
 let wrow=[],wnil=[],wc1,wc2,wc7;
 const nm=s=>{const v=parseFloat(String(s==null?"":s).replace("%","").replace(",","."));return isNaN(v)?null:v};
 const fm=v=>v==null?"–":v.toLocaleString("id-ID",{maximumFractionDigits:2});
-const wpc=r=>{const s=String(r["Persen "+wy()]||""),v=nm(s);if(v==null)return null;return s.includes("%")?v:(v<=1?v*100:v)};
+const wpc=r=>{const a=nm(r["Nilai "+wy()]),b=nm(r["Bobot"]);if(a!=null&&b)return a/b*100;const s=String(r["Persen "+wy()]||""),v=nm(s);if(v==null)return null;return s.includes("%")?v:(v<=1?v*100:v)};
 const wy=()=>$("w-y").value;
 const wst=r=>{let v=snorm(r["Status "+wy()],WS);if(/^sebagian$/i.test(v))v="Proses";return sreg(WS,WCOL,WCLS,v||"Belum")};
 const wdate=r=>{const y=wy(),k=Object.keys(r).find(h=>/tanggal|tgl/i.test(h)&&h.includes(y));return k?String(r[k]||"").trim():""};
@@ -271,10 +271,14 @@ function wtable(){const y=wy(),f=wf(),sm=wsubs(),ks=f.map(wkey),ss=f.map(r=>wkey
  $("wtb").innerHTML=f.map((r,i)=>{const s=wst(r),o=sm.get(ss[i]),ps=o.d==o.n?"Lengkap":(o.d>0||o.p>0?"Proses":"Belum"),pc=ps=="Lengkap"?"s-ok":ps=="Proses"?"s-chg":"s-wait",lk=r["Link Bukti "+y];
   return`<tr>${sk[i]?`<td rowspan="${sk[i]}" class="mg"><b>${esc(r["Komponen"])}</b><br><small style="color:#667085">${esc(r["Kategori"])}</small></td><td rowspan="${sk[i]}" class="mg">${wpcell(r)}</td>`:""}${sb[i]?`<td rowspan="${sb[i]}" class="mg">${esc(r["Sub Bab"])}</td>`:""}<td class="wdoc" style="white-space:pre-line">${esc(r["Dokumen (Standar Dokumen)"])}</td><td><span class="b ${WCLS[s]}">${s}</span></td><td style="white-space:nowrap">${esc(wdate(r)||"–")}</td>${sb[i]?`<td rowspan="${sb[i]}" class="mg"><span class="b ${pc}">${ps}</span> <small style="color:#667085">${o.d} dari ${o.n} dokumen</small></td>`:""}<td>${lk?`<a href="${esc(lk)}" target="_blank" rel="noopener">Buka bukti</a>`:"–"}</td></tr>`}).join("")||'<tr><td colspan="8">Tidak ada data yang cocok.</td></tr>';
  $("wcn").textContent=`Tahun ${y}: menampilkan ${f.length} dokumen`;$("wm").classList.add("hide")}
+function wkpi(){wrow.forEach(wst);const f=wf(),n=f.length,tot=wrow.length,fl=n!=tot,c={};WS.forEach(x=>c[x]=0);f.forEach(r=>c[wst(r)]=(c[wst(r)]||0)+1);const pct=n?Math.round(c.Sudah/n*100):0;
+$("wk").innerHTML=[["Total dokumen pengungkit"+(fl?" (sesuai filter)":""),n,""],["Sudah ada",c.Sudah,"k-g"],["Proses",c.Proses,"k-o"],["Belum ada",c.Belum,"k-a"],...WS.slice(3).map(x=>[x,c[x],"k-x"])].map(a=>`<div class="card kpi ${a[2]}"><div class="n">${a[1]}</div><div class="l">${a[0]}</div></div>`).join("");
+$("wbr").style.width=pct+"%";$("wtx").textContent=`Tahun ${wy()}: ${c.Sudah} dari ${n} dokumen sudah ada (${pct}%)`+(fl?`, dihitung dari ${n} dokumen yang lolos filter (total ${tot}).`:".")}
+
 function wrender(){const ys=wyears(),s=$("w-y"),cur=s.value,cy=String(new Date().getFullYear());s.innerHTML=ys.map(y=>`<option>${y}</option>`).join("");s.value=ys.includes(cur)?cur:(ys.includes(cy)?cy:(ys[ys.length-1]||""));
  const n=wrow.length,c={};WS.forEach(x=>c[x]=0);wrow.forEach(r=>c[wst(r)]=(c[wst(r)]||0)+1);const pct=n?Math.round(c.Sudah/n*100):0;
- $("wk").innerHTML=[["Total dokumen pengungkit",n,""],["Sudah ada",c.Sudah,"k-g"],["Proses",c.Proses,"k-o"],["Belum ada",c.Belum,"k-a"],...WS.slice(3).map(x=>[x,c[x],"k-x"])].map(a=>`<div class="card kpi ${a[2]}"><div class="n">${a[1]}</div><div class="l">${a[0]}</div></div>`).join("");
- $("wbr").style.width=pct+"%";$("wtx").textContent=`Tahun ${s.value}: ${c.Sudah} dari ${n} dokumen sudah ada (${pct}%).`;
+ wkpi();
+ 
  const kk=[...new Set(wrow.map(wkey))];
  if(wc1)wc1.destroy();wc1=new Chart($("c5"),{type:"doughnut",data:{labels:WS,datasets:[{data:WS.map(x=>c[x]),backgroundColor:WS.map(x=>WCOL[x]),borderWidth:2}]},options:{maintainAspectRatio:false,cutout:"62%",plugins:{legend:{position:"bottom"}}}});
  $("c6").parentElement.style.height=Math.min(380,Math.max(300,kk.length*30+80))+"px";
@@ -425,7 +429,7 @@ function updW7(){if(!wc7||!wnil.length)return;const k=V("w-k"),c=V("w-c"),t=V("w
  if(c.length||t.length||$("w-q").value){const ok=new Set(wf().map(r=>{const x=wpk(r);return x&&x["Uraian"]}));lb=lb.filter(l=>ok.has(l))}
  wc7.data.labels=lb.map(x=>x.length>26?x.slice(0,25)+"…":x);
  wc7.data.datasets=cats.map(kt=>({label:kt,backgroundColor:kt=="Reform"?"#F5A623":"#1F5FAD",data:lb.map(l=>{const r=km.find(x=>x["Kategori"]==kt&&x["Uraian"]==l);return r?Math.round((wpc(r)||0)*10)/10:0})}));wc7.update()}
-function updW(){const f=wf();if(wc1){const c={};WS.forEach(s=>c[s]=0);f.forEach(r=>c[wst(r)]=(c[wst(r)]||0)+1);wc1.data.datasets[0].data=WS.map(s=>c[s]);wc1.update()}
+function updW(){wkpi();const f=wf();if(wc1){const c={};WS.forEach(s=>c[s]=0);f.forEach(r=>c[wst(r)]=(c[wst(r)]||0)+1);wc1.data.datasets[0].data=WS.map(s=>c[s]);wc1.update()}
  if(wc2){const kk=[...new Set(f.map(wkey))];$("c6").parentElement.style.height=Math.min(380,Math.max(300,kk.length*30+80))+"px";
   wc2.data.labels=kk.map(k=>{const p=k.split("|"),x=p[1].length>30?p[1].slice(0,29)+"…":p[1];return[p[0],x]});
   wc2.data.datasets.forEach((d,i)=>d.data=kk.map(k=>f.filter(r=>wkey(r)==k&&wst(r)==WS[i]).length));wc2.update()}
